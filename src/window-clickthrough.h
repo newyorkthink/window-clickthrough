@@ -14,7 +14,7 @@
 #endif
 
 #define PROGRAM_NAME "window-clickthrough"
-#define PROGRAM_VERSION "1.0.0"
+#define PROGRAM_VERSION "1.0.1"
 #define STATE_VERSION 1
 #define TOKEN_WORDS 2
 

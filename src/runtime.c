@@ -27,6 +27,17 @@ static uint64_t fnv1a64(const char *text)
     return hash;
 }
 
+static int runtime_directory_is_private(const char *path)
+{
+    struct stat directory_stat;
+
+    return lstat(path, &directory_stat) == 0 &&
+           S_ISDIR(directory_stat.st_mode) &&
+           directory_stat.st_uid == getuid() &&
+           (directory_stat.st_mode & (S_IRWXG | S_IRWXO)) == 0 &&
+           access(path, W_OK | X_OK) == 0;
+}
+
 int build_runtime_paths(char *state_path,
                         size_t state_path_size,
                         char *lock_path,
@@ -37,7 +48,8 @@ int build_runtime_paths(char *state_path,
     char fallback_dir[PATH_MAX];
     uint64_t display_hash = fnv1a64(display_name != NULL ? display_name : "");
 
-    if (runtime_dir == NULL || runtime_dir[0] != '/' || access(runtime_dir, W_OK) != 0) {
+    if (runtime_dir == NULL || runtime_dir[0] != '/' ||
+        !runtime_directory_is_private(runtime_dir)) {
         int length = snprintf(fallback_dir,
                               sizeof(fallback_dir),
                               "/tmp/%s-%lu",
@@ -52,10 +64,7 @@ int build_runtime_paths(char *state_path,
             return -1;
         }
 
-        struct stat directory_stat;
-        if (lstat(fallback_dir, &directory_stat) != 0 ||
-            !S_ISDIR(directory_stat.st_mode) ||
-            directory_stat.st_uid != getuid()) {
+        if (!runtime_directory_is_private(fallback_dir)) {
             fprintf(stderr, "%s: unsafe fallback runtime directory\n", PROGRAM_NAME);
             return -1;
         }
@@ -90,6 +99,16 @@ int lock_instance(const char *lock_path)
     int descriptor = open(lock_path, O_CREAT | O_RDWR | O_CLOEXEC | O_NOFOLLOW, 0600);
     if (descriptor < 0) {
         perror("open lock file");
+        return -1;
+    }
+
+    struct stat lock_stat;
+    if (fstat(descriptor, &lock_stat) != 0 ||
+        !S_ISREG(lock_stat.st_mode) ||
+        lock_stat.st_uid != getuid() ||
+        (lock_stat.st_mode & (S_IRWXG | S_IRWXO)) != 0) {
+        fprintf(stderr, "%s: unsafe lock file\n", PROGRAM_NAME);
+        close(descriptor);
         return -1;
     }
 
@@ -152,9 +171,11 @@ int write_state_file(const char *state_path, const struct state_record *state)
     char temporary_path[PATH_MAX];
     int length = snprintf(temporary_path,
                           sizeof(temporary_path),
-                          "%s.tmp.%ld",
+                          "%s.tmp.%ld.%08" PRIx32 "%08" PRIx32,
                           state_path,
-                          (long)getpid());
+                          (long)getpid(),
+                          state->token[0],
+                          state->token[1]);
     if (length < 0 || (size_t)length >= sizeof(temporary_path)) {
         fprintf(stderr, "%s: temporary state path is too long\n", PROGRAM_NAME);
         return -1;
@@ -241,9 +262,24 @@ static int parse_unsigned_long(const char *text, unsigned long *value)
 
 int read_state_file(const char *state_path, struct state_record *state)
 {
-    FILE *stream = fopen(state_path, "r");
-    if (stream == NULL) {
+    int descriptor = open(state_path, O_RDONLY | O_CLOEXEC | O_NOFOLLOW);
+    if (descriptor < 0) {
         return errno == ENOENT ? 0 : -1;
+    }
+
+    struct stat state_stat;
+    if (fstat(descriptor, &state_stat) != 0 ||
+        !S_ISREG(state_stat.st_mode) ||
+        state_stat.st_uid != getuid() ||
+        (state_stat.st_mode & (S_IRWXG | S_IRWXO)) != 0) {
+        close(descriptor);
+        return -1;
+    }
+
+    FILE *stream = fdopen(descriptor, "r");
+    if (stream == NULL) {
+        close(descriptor);
+        return -1;
     }
 
     memset(state, 0, sizeof(*state));

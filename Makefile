@@ -11,6 +11,7 @@ SOURCES := src/main.c src/runtime.c src/x11.c
 HEADERS := src/window-clickthrough.h
 TEST_WINDOW := $(BUILD_DIR)/test-window
 QUERY_SHAPE := $(BUILD_DIR)/query-shape
+TEST_RUNTIME := $(BUILD_DIR)/test-runtime
 
 .PHONY: all clean check install
 
@@ -28,7 +29,11 @@ $(TEST_WINDOW): tests/test-window.c | $(BUILD_DIR)
 $(QUERY_SHAPE): tests/query-shape.c | $(BUILD_DIR)
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARNINGS) -std=c11 $< -o $@ $(LDFLAGS) $(LDLIBS)
 
-check: $(TARGET) $(TEST_WINDOW) $(QUERY_SHAPE)
+$(TEST_RUNTIME): tests/test-runtime.c src/runtime.c $(HEADERS) | $(BUILD_DIR)
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARNINGS) -std=c11 tests/test-runtime.c src/runtime.c -o $@ $(LDFLAGS)
+
+check: $(TARGET) $(TEST_WINDOW) $(QUERY_SHAPE) $(TEST_RUNTIME)
+	$(TEST_RUNTIME)
 	bash tests/integration.sh
 
 install: $(TARGET)

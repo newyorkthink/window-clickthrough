@@ -77,7 +77,7 @@ if "$project_root/build/window-clickthrough" --status >/dev/null; then
   exit 1
 fi
 
-"$project_root/build/window-clickthrough" --version | grep -qx 'window-clickthrough 1.0.0'
+"$project_root/build/window-clickthrough" --version | grep -qx 'window-clickthrough 1.0.1'
 "$project_root/build/window-clickthrough" --help | grep -q '^Usage:'
 
 echo "integration tests passed"

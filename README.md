@@ -25,19 +25,19 @@
 从 Releases 下载：
 
 ```text
-window-clickthrough-1.0.0-x86_64.AppImage
+window-clickthrough-1.0.1-x86_64.AppImage
 ```
 
 赋予执行权限：
 
 ```bash
-chmod +x window-clickthrough-1.0.0-x86_64.AppImage
+chmod +x window-clickthrough-1.0.1-x86_64.AppImage
 ```
 
 运行：
 
 ```bash
-./window-clickthrough-1.0.0-x86_64.AppImage
+./window-clickthrough-1.0.1-x86_64.AppImage
 ```
 
 不依赖后台服务，不需要 root 权限。
@@ -47,7 +47,7 @@ chmod +x window-clickthrough-1.0.0-x86_64.AppImage
 Kando 的“执行命令”填写 AppImage 的绝对路径，例如：
 
 ```bash
-/home/user/Applications/window-clickthrough-1.0.0-x86_64.AppImage
+/home/user/Applications/window-clickthrough-1.0.1-x86_64.AppImage
 ```
 
 项目名称可写：
@@ -60,17 +60,17 @@ Kando 的“执行命令”填写 AppImage 的绝对路径，例如：
 
 ```bash
 # 切换：没有活动窗口时选择并开启；已有活动窗口时恢复
-./window-clickthrough-1.0.0-x86_64.AppImage
+./window-clickthrough-1.0.1-x86_64.AppImage
 
 # 强制恢复当前穿透窗口
-./window-clickthrough-1.0.0-x86_64.AppImage --restore
+./window-clickthrough-1.0.1-x86_64.AppImage --restore
 
 # 查看状态；活动时退出码为 0，未活动时退出码为 1
-./window-clickthrough-1.0.0-x86_64.AppImage --status
+./window-clickthrough-1.0.1-x86_64.AppImage --status
 
 # 查看帮助和版本
-./window-clickthrough-1.0.0-x86_64.AppImage --help
-./window-clickthrough-1.0.0-x86_64.AppImage --version
+./window-clickthrough-1.0.1-x86_64.AppImage --help
+./window-clickthrough-1.0.1-x86_64.AppImage --version
 ```
 
 ## 工作方式与安全处理
@@ -111,7 +111,7 @@ scripts/build-appimage.sh
 生成文件位于：
 
 ```text
-dist/window-clickthrough-1.0.0-x86_64.AppImage
+dist/window-clickthrough-1.0.1-x86_64.AppImage
 ```
 
 ## GitHub Actions
