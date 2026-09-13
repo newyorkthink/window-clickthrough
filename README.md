@@ -6,38 +6,32 @@
 
 ## 使用效果
 
-第一次运行：
+每次运行：
 
 ```text
-鼠标变成十字 → 左键点击任意窗口 → 开启鼠标穿透
+鼠标变成十字 → 左键点击任意窗口 → 切换该窗口的鼠标穿透状态
 ```
 
-再次运行：
-
-```text
-自动恢复刚才的窗口，不需要再次选择
-```
-
-选择窗口时按鼠标右键可以取消。
+可以让多个窗口同时穿透。需要恢复时再次运行并选择对应窗口；选择窗口时按鼠标右键可以取消。使用 `--restore` 可以一次恢复全部窗口。
 
 ## 下载与运行
 
 从 Releases 下载：
 
 ```text
-window-clickthrough-1.0.1-x86_64.AppImage
+window-clickthrough-1.1.0-x86_64.AppImage
 ```
 
 赋予执行权限：
 
 ```bash
-chmod +x window-clickthrough-1.0.1-x86_64.AppImage
+chmod +x window-clickthrough-1.1.0-x86_64.AppImage
 ```
 
 运行：
 
 ```bash
-./window-clickthrough-1.0.1-x86_64.AppImage
+./window-clickthrough-1.1.0-x86_64.AppImage
 ```
 
 不依赖后台服务，不需要 root 权限。
@@ -47,7 +41,7 @@ chmod +x window-clickthrough-1.0.1-x86_64.AppImage
 Kando 的“执行命令”填写 AppImage 的绝对路径。以下路径中的 `<用户名>` 需要按实际环境替换：
 
 ```bash
-/home/<用户名>/Applications/window-clickthrough-1.0.1-x86_64.AppImage
+/home/<用户名>/Applications/window-clickthrough-1.1.0-x86_64.AppImage
 ```
 
 项目名称可写：
@@ -59,25 +53,26 @@ Kando 的“执行命令”填写 AppImage 的绝对路径。以下路径中的 
 ## 命令行参数
 
 ```bash
-# 切换：没有活动窗口时选择并开启；已有活动窗口时恢复
-./window-clickthrough-1.0.1-x86_64.AppImage
+# 选择一个窗口并切换它的穿透状态
+./window-clickthrough-1.1.0-x86_64.AppImage
 
-# 强制恢复当前穿透窗口
-./window-clickthrough-1.0.1-x86_64.AppImage --restore
+# 一次恢复全部穿透窗口
+./window-clickthrough-1.1.0-x86_64.AppImage --restore
 
-# 查看状态；活动时退出码为 0，未活动时退出码为 1
-./window-clickthrough-1.0.1-x86_64.AppImage --status
+# 查看活动窗口数量和窗口 ID；有活动窗口时退出码为 0，否则为 1
+./window-clickthrough-1.1.0-x86_64.AppImage --status
 
 # 查看帮助和版本
-./window-clickthrough-1.0.1-x86_64.AppImage --help
-./window-clickthrough-1.0.1-x86_64.AppImage --version
+./window-clickthrough-1.1.0-x86_64.AppImage --help
+./window-clickthrough-1.1.0-x86_64.AppImage --version
 ```
 
 ## 工作方式与安全处理
 
 - 使用 X11 SHAPE 扩展的 `ShapeInput` 区域实现鼠标穿透。
 - 同时处理应用窗口和窗口管理器创建的直接父级边框窗口。
-- 每次只管理一个穿透窗口。
+- 可以同时管理多个穿透窗口，每个窗口可独立开启或恢复。
+- 选择窗口前会临时恢复已管理窗口的输入区域，选择结束后继续保持其他窗口的穿透状态。
 - 状态文件保存在当前用户的 `XDG_RUNTIME_DIR`；不可用时回退到仅当前用户可访问的 `/tmp` 目录。
 - 在目标窗口写入随机令牌；窗口关闭或 X11 窗口 ID 被复用后，不会恢复到无关窗口。
 - 使用文件锁阻止多个实例同时修改状态。
@@ -86,7 +81,7 @@ Kando 的“执行命令”填写 AppImage 的绝对路径。以下路径中的 
 ## 限制
 
 - 仅支持 X11，不支持原生 Wayland 窗口。
-- 开启穿透后无法直接点击该窗口，必须再次运行本工具或使用 `--restore`。
+- 开启穿透后无法直接操作该窗口；再次运行工具并选择它可以恢复，`--restore` 可恢复全部窗口。
 - 恢复操作将输入区域恢复为窗口默认矩形；原本使用自定义输入形状的特殊窗口不建议使用。
 - 当前发布只构建 x86_64 AppImage。
 
@@ -111,7 +106,7 @@ scripts/build-appimage.sh
 生成文件位于：
 
 ```text
-dist/window-clickthrough-1.0.1-x86_64.AppImage
+dist/window-clickthrough-1.1.0-x86_64.AppImage
 ```
 
 ## GitHub Actions

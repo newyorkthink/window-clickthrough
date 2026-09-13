@@ -134,10 +134,10 @@ int set_empty_input_shape(Window window)
     return g_x_error ? -1 : 0;
 }
 
-void restore_default_input_shape(Window window)
+int restore_default_input_shape(Window window)
 {
     if (window == None) {
-        return;
+        return 0;
     }
 
     g_x_error = 0;
@@ -149,6 +149,7 @@ void restore_default_input_shape(Window window)
                       None,
                       ShapeSet);
     XSync(g_display, False);
+    return g_x_error ? -1 : 0;
 }
 
 Window get_frame_window(Window client, Window root)

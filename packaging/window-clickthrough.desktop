@@ -13,6 +13,6 @@ Categories=Utility;
 Actions=Restore;
 
 [Desktop Action Restore]
-Name=Restore active window
-Name[zh_CN]=恢复当前穿透窗口
+Name=Restore all active windows
+Name[zh_CN]=恢复全部穿透窗口
 Exec=window-clickthrough --restore

@@ -11,8 +11,7 @@
 static int records_match(const struct state_record *left,
                          const struct state_record *right)
 {
-    return left->version == right->version &&
-           left->client == right->client &&
+    return left->client == right->client &&
            left->frame == right->frame &&
            left->token[0] == right->token[0] &&
            left->token[1] == right->token[1];
@@ -37,17 +36,28 @@ int main(void)
         return 1;
     }
 
-    const struct state_record expected = {
-        .version = STATE_VERSION,
-        .client = (Window)0x1234,
-        .frame = (Window)0x5678,
-        .token = {UINT32_C(0x11223344), UINT32_C(0x55667788)},
+    const struct state_collection expected = {
+        .count = 2,
+        .records = {
+            {
+                .client = (Window)0x1234,
+                .frame = (Window)0x5678,
+                .token = {UINT32_C(0x11223344), UINT32_C(0x55667788)},
+            },
+            {
+                .client = (Window)0x9abc,
+                .frame = None,
+                .token = {UINT32_C(0x99aabbcc), UINT32_C(0xddeeff00)},
+            },
+        },
     };
-    struct state_record actual;
+    struct state_collection actual;
 
     if (write_state_file(state_path, &expected) != 0 ||
         read_state_file(state_path, &actual) != 1 ||
-        !records_match(&expected, &actual)) {
+        actual.count != expected.count ||
+        !records_match(&expected.records[0], &actual.records[0]) ||
+        !records_match(&expected.records[1], &actual.records[1])) {
         unlink(state_path);
         rmdir(directory);
         return 1;
@@ -69,7 +79,34 @@ int main(void)
         return 1;
     }
 
-    if (unlink(state_path) != 0 || unlink(target_path) != 0 || rmdir(directory) != 0) {
+    if (unlink(state_path) != 0 || unlink(target_path) != 0) {
+        rmdir(directory);
+        return 1;
+    }
+
+    int descriptor = open(state_path, O_CREAT | O_WRONLY | O_TRUNC, 0600);
+    const char legacy_state[] =
+        "version=1\n"
+        "client=0x1234\n"
+        "frame=0x5678\n"
+        "token0=287454020\n"
+        "token1=1432778632\n";
+    if (descriptor < 0 ||
+        write(descriptor, legacy_state, sizeof(legacy_state) - 1) !=
+            (ssize_t)(sizeof(legacy_state) - 1) ||
+        close(descriptor) != 0 ||
+        read_state_file(state_path, &actual) != 1 ||
+        actual.count != 1 ||
+        !records_match(&expected.records[0], &actual.records[0])) {
+        if (descriptor >= 0) {
+            close(descriptor);
+        }
+        unlink(state_path);
+        rmdir(directory);
+        return 1;
+    }
+
+    if (unlink(state_path) != 0 || rmdir(directory) != 0) {
         return 1;
     }
 

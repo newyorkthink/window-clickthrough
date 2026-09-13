@@ -7,8 +7,25 @@
 #include <stdlib.h>
 #include <unistd.h>
 
-int main(void)
+int main(int argc, char **argv)
 {
+    int x = 40;
+    int y = 40;
+    if (argc == 3) {
+        char *x_end = NULL;
+        char *y_end = NULL;
+        long parsed_x = strtol(argv[1], &x_end, 10);
+        long parsed_y = strtol(argv[2], &y_end, 10);
+        if (*argv[1] == '\0' || *x_end != '\0' || *argv[2] == '\0' || *y_end != '\0' ||
+            parsed_x < 0 || parsed_x > 10000 || parsed_y < 0 || parsed_y > 10000) {
+            return 2;
+        }
+        x = (int)parsed_x;
+        y = (int)parsed_y;
+    } else if (argc != 1) {
+        return 2;
+    }
+
     Display *display = XOpenDisplay(NULL);
     if (display == NULL) {
         fprintf(stderr, "could not open X display\n");
@@ -19,8 +36,8 @@ int main(void)
     Window root = RootWindow(display, screen);
     Window window = XCreateSimpleWindow(display,
                                         root,
-                                        40,
-                                        40,
+                                        x,
+                                        y,
                                         320,
                                         180,
                                         0,

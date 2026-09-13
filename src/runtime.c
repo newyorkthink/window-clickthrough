@@ -166,16 +166,21 @@ int generate_token(uint32_t token[TOKEN_WORDS])
     return 0;
 }
 
-int write_state_file(const char *state_path, const struct state_record *state)
+int write_state_file(const char *state_path, const struct state_collection *state)
 {
     char temporary_path[PATH_MAX];
+    uint32_t temporary_token[TOKEN_WORDS];
+    if (generate_token(temporary_token) != 0) {
+        return -1;
+    }
+
     int length = snprintf(temporary_path,
                           sizeof(temporary_path),
                           "%s.tmp.%ld.%08" PRIx32 "%08" PRIx32,
                           state_path,
                           (long)getpid(),
-                          state->token[0],
-                          state->token[1]);
+                          temporary_token[0],
+                          temporary_token[1]);
     if (length < 0 || (size_t)length >= sizeof(temporary_path)) {
         fprintf(stderr, "%s: temporary state path is too long\n", PROGRAM_NAME);
         return -1;
@@ -189,49 +194,32 @@ int write_state_file(const char *state_path, const struct state_record *state)
         return -1;
     }
 
-    char buffer[256];
-    int content_length = snprintf(buffer,
-                                  sizeof(buffer),
-                                  "version=%d\n"
-                                  "client=0x%lx\n"
-                                  "frame=0x%lx\n"
-                                  "token0=%" PRIu32 "\n"
-                                  "token1=%" PRIu32 "\n",
-                                  state->version,
-                                  (unsigned long)state->client,
-                                  (unsigned long)state->frame,
-                                  state->token[0],
-                                  state->token[1]);
-
-    if (content_length < 0 || (size_t)content_length >= sizeof(buffer)) {
+    FILE *stream = fdopen(descriptor, "w");
+    if (stream == NULL) {
         close(descriptor);
         unlink(temporary_path);
         return -1;
     }
 
-    size_t offset = 0;
-    while (offset < (size_t)content_length) {
-        ssize_t written = write(descriptor, buffer + offset, (size_t)content_length - offset);
-        if (written > 0) {
-            offset += (size_t)written;
-        } else if (written < 0 && errno == EINTR) {
-            continue;
-        } else {
-            perror("write state file");
-            close(descriptor);
-            unlink(temporary_path);
-            return -1;
-        }
+    int write_failed = fprintf(stream, "version=%d\n", STATE_VERSION) < 0;
+    for (size_t index = 0; index < state->count && !write_failed; ++index) {
+        const struct state_record *record = &state->records[index];
+        write_failed = fprintf(stream,
+                               "record=0x%lx 0x%lx %" PRIu32 " %" PRIu32 "\n",
+                               (unsigned long)record->client,
+                               (unsigned long)record->frame,
+                               record->token[0],
+                               record->token[1]) < 0;
     }
 
-    if (fsync(descriptor) != 0) {
+    if (write_failed || fflush(stream) != 0 || fsync(descriptor) != 0) {
         perror("fsync state file");
-        close(descriptor);
+        fclose(stream);
         unlink(temporary_path);
         return -1;
     }
 
-    if (close(descriptor) != 0) {
+    if (fclose(stream) != 0) {
         perror("close state file");
         unlink(temporary_path);
         return -1;
@@ -260,8 +248,9 @@ static int parse_unsigned_long(const char *text, unsigned long *value)
     return 0;
 }
 
-int read_state_file(const char *state_path, struct state_record *state)
+int read_state_file(const char *state_path, struct state_collection *state)
 {
+    memset(state, 0, sizeof(*state));
     int descriptor = open(state_path, O_RDONLY | O_CLOEXEC | O_NOFOLLOW);
     if (descriptor < 0) {
         return errno == ENOENT ? 0 : -1;
@@ -282,9 +271,10 @@ int read_state_file(const char *state_path, struct state_record *state)
         return -1;
     }
 
-    memset(state, 0, sizeof(*state));
     char line[128];
-    unsigned fields = 0;
+    int version = 0;
+    unsigned legacy_fields = 0;
+    struct state_record legacy_record = {0};
 
     while (fgets(line, sizeof(line), stream) != NULL) {
         line[strcspn(line, "\r\n")] = '\0';
@@ -299,22 +289,45 @@ int read_state_file(const char *state_path, struct state_record *state)
         unsigned long parsed = 0;
 
         if (strcmp(key, "version") == 0 && parse_unsigned_long(value, &parsed) == 0) {
-            state->version = (int)parsed;
-            fields |= 1U << 0;
+            version = (int)parsed;
+            legacy_fields |= 1U << 0;
         } else if (strcmp(key, "client") == 0 && parse_unsigned_long(value, &parsed) == 0) {
-            state->client = (Window)parsed;
-            fields |= 1U << 1;
+            legacy_record.client = (Window)parsed;
+            legacy_fields |= 1U << 1;
         } else if (strcmp(key, "frame") == 0 && parse_unsigned_long(value, &parsed) == 0) {
-            state->frame = (Window)parsed;
-            fields |= 1U << 2;
+            legacy_record.frame = (Window)parsed;
+            legacy_fields |= 1U << 2;
         } else if (strcmp(key, "token0") == 0 && parse_unsigned_long(value, &parsed) == 0 &&
                    parsed <= UINT32_MAX) {
-            state->token[0] = (uint32_t)parsed;
-            fields |= 1U << 3;
+            legacy_record.token[0] = (uint32_t)parsed;
+            legacy_fields |= 1U << 3;
         } else if (strcmp(key, "token1") == 0 && parse_unsigned_long(value, &parsed) == 0 &&
                    parsed <= UINT32_MAX) {
-            state->token[1] = (uint32_t)parsed;
-            fields |= 1U << 4;
+            legacy_record.token[1] = (uint32_t)parsed;
+            legacy_fields |= 1U << 4;
+        } else if (strcmp(key, "record") == 0) {
+            unsigned long client = 0;
+            unsigned long frame = 0;
+            uint32_t token0 = 0;
+            uint32_t token1 = 0;
+            char trailing = '\0';
+            if (state->count >= MAX_STATE_RECORDS ||
+                sscanf(value,
+                       "%lx %lx %" SCNu32 " %" SCNu32 " %c",
+                       &client,
+                       &frame,
+                       &token0,
+                       &token1,
+                       &trailing) != 4 ||
+                client == 0) {
+                fclose(stream);
+                return -1;
+            }
+            state->records[state->count++] = (struct state_record){
+                .client = (Window)client,
+                .frame = (Window)frame,
+                .token = {token0, token1},
+            };
         }
     }
 
@@ -325,7 +338,13 @@ int read_state_file(const char *state_path, struct state_record *state)
         return -1;
     }
 
-    if (fields != 0x1fU || state->version != STATE_VERSION || state->client == None) {
+    if (version == 1 && legacy_fields == 0x1fU && legacy_record.client != None) {
+        state->count = 1;
+        state->records[0] = legacy_record;
+        return 1;
+    }
+
+    if (version != STATE_VERSION || legacy_fields != 1U || state->count == 0) {
         return -1;
     }
 
