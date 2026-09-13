@@ -44,10 +44,10 @@ chmod +x window-clickthrough-1.0.1-x86_64.AppImage
 
 ## Kando 配置
 
-Kando 的“执行命令”填写 AppImage 的绝对路径，例如：
+Kando 的“执行命令”填写 AppImage 的绝对路径。以下路径中的 `<用户名>` 需要按实际环境替换：
 
 ```bash
-/home/user/Applications/window-clickthrough-1.0.1-x86_64.AppImage
+/home/<用户名>/Applications/window-clickthrough-1.0.1-x86_64.AppImage
 ```
 
 项目名称可写：
@@ -122,3 +122,5 @@ dist/window-clickthrough-1.0.1-x86_64.AppImage
 - 手动运行 `Build AppImage`。
 
 文档单独修改不会触发构建。构建过程会先执行编译警告检查和 Xvfb 集成测试，再生成 AppImage、SHA-256 校验文件和 Release。
+
+每个 Release 只列出对应版本的变更；旧版本说明保留在各自的 Release 页面中。
